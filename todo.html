@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>To-Do List Web App</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f0f2f5; padding: 20px; }
+    h1 { text-align: center; color: #333; }
+    .form-section, .list-section {
+      background: #fff; padding: 20px; margin: 20px auto; max-width: 900px;
+      border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    input, textarea, select {
+      width: 100%; padding: 10px; margin: 10px 0;
+      border: 1px solid #ccc; border-radius: 5px;
+    }
+    button {
+      padding: 8px 12px; border: none; border-radius: 5px;
+      cursor: pointer; margin: 2px;
+    }
+    .save-btn { background-color: #28a745; color: white; }
+    .edit-btn { background-color: #007bff; color: white; }
+    .delete-btn { background-color: #dc3545; color: white; }
+    .complete-btn { background-color: #17a2b8; color: white; }
+    .back-btn { background-color: #6c757d; color: white; }
+    .clear-btn { background-color: #ff8800; color: white; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { padding: 10px; border-bottom: 1px solid #ddd; text-align: left; }
+    .timestamp { font-size: 0.8em; color: #555; }
+    .priority-high { color: #dc3545; font-weight: bold; }
+    .priority-medium { color: #ffc107; font-weight: bold; }
+    .priority-low { color: #28a745; font-weight: bold; }
+  </style>
+</head>
+<body>
+
+  <h1>📝 To-Do List Web App</h1>
+
+  <!-- Add Task Form -->
+  <div class="form-section">
+    <h2>Add New Task</h2>
+    <form id="taskForm">
+      <input type="text" id="title" placeholder="Title" required>
+      <textarea id="description" placeholder="Description" required></textarea>
+      <select id="priority" required>
+        <option value="">Select Priority</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+      </select>
+      <button type="submit" class="save-btn">Save</button>
+    </form>
+  </div>
+
+  <!-- Pending Tasks -->
+  <div class="list-section">
+    <h2>Pending Tasks</h2>
+    <button class="clear-btn" onclick="clearPending()">Clear All Pending</button>
+    <table id="pendingTable">
+      <thead>
+        <tr>
+          <th>Title</th><th>Description</th><th>Priority</th><th>Added On</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <!-- Completed Tasks -->
+  <div class="list-section">
+    <h2>Completed Tasks</h2>
+    <button class="clear-btn" onclick="clearCompleted()">Clear All Completed</button>
+    <table id="completedTable">
+      <thead>
+        <tr>
+          <th>Title</th><th>Description</th><th>Priority</th><th>Completed On</th><th>Actions</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+  <script>
+    let tasks = JSON.parse(localStorage.getItem("tasks")) || [];
+
+    const form = document.getElementById("taskForm");
+    const pendingBody = document.querySelector("#pendingTable tbody");
+    const completedBody = document.querySelector("#completedTable tbody");
+
+    form.addEventListener("submit", function(e) {
+      e.preventDefault();
+      const title = document.getElementById("title").value.trim();
+      const description = document.getElementById("description").value.trim();
+      const priority = document.getElementById("priority").value;
+      if (!title || !description || !priority) {
+        alert("Please fill out all fields.");
+        return;
+      }
+      tasks.push({ title, description, priority, status: "pending", timestamp: getDateTime() });
+      saveTasks(); renderTasks(); form.reset();
+    });
+
+    function getDateTime() {
+      const now = new Date();
+      return now.toLocaleString();
+    }
+
+    function saveTasks() {
+      localStorage.setItem("tasks", JSON.stringify(tasks));
+    }
+
+    function renderTasks() {
+      pendingBody.innerHTML = "";
+      completedBody.innerHTML = "";
+
+      tasks.forEach((task, index) => {
+        const row = document.createElement("tr");
+        const priorityClass = task.priority === "high" ? "priority-high" :
+                              task.priority === "medium" ? "priority-medium" : "priority-low";
+
+        if (task.status === "pending") {
+          row.innerHTML = `
+            <td>${task.title}</td>
+            <td>${task.description}</td>
+            <td class="${priorityClass}">${task.priority.toUpperCase()}</td>
+            <td><span class="timestamp">${task.timestamp}</span></td>
+            <td>
+              <button class="complete-btn" onclick="markComplete(${index})">Complete</button>
+              <button class="edit-btn" onclick="editTask(${index})">Edit</button>
+              <button class="delete-btn" onclick="deleteTask(${index})">Delete</button>
+            </td>`;
+          pendingBody.appendChild(row);
+        } else {
+          row.innerHTML = `
+            <td>${task.title}</td>
+            <td>${task.description}</td>
+            <td class="${priorityClass}">${task.priority.toUpperCase()}</td>
+            <td><span class="timestamp">${task.timestamp}</span></td>
+            <td>
+              <button class="back-btn" onclick="moveBack(${index})">Back to Pending</button>
+              <button class="edit-btn" onclick="editTask(${index})">Edit</button>
+              <button class="delete-btn" onclick="deleteTask(${index})">Delete</button>
+            </td>`;
+          completedBody.appendChild(row);
+        }
+      });
+    }
+
+    function markComplete(index) {
+      tasks[index].status = "completed";
+      tasks[index].timestamp = getDateTime();
+      saveTasks(); renderTasks();
+    }
+
+    function moveBack(index) {
+      tasks[index].status = "pending";
+      tasks[index].timestamp = getDateTime();
+      saveTasks(); renderTasks();
+    }
+
+    function editTask(index) {
+      const task = tasks[index];
+      const newTitle = prompt("Edit Title:", task.title);
+      const newDesc = prompt("Edit Description:", task.description);
+      const newPriority = prompt("Edit Priority (high/medium/low):", task.priority);
+      if (newTitle && newDesc && (newPriority === "high" || newPriority === "medium" || newPriority === "low")) {
+        tasks[index].title = newTitle;
+        tasks[index].description = newDesc;
+        tasks[index].priority = newPriority;
+        saveTasks(); renderTasks();
+      }
+    }
+
+    function deleteTask(index) {
+      tasks.splice(index, 1);
+      saveTasks(); renderTasks();
+    }
+
+    function clearPending() {
+      if (confirm("Are you sure you want to clear all pending tasks?")) {
+        tasks = tasks.filter(task => task.status !== "pending");
+        saveTasks(); renderTasks();
+      }
+    }
+
+    function clearCompleted() {
+      if (confirm("Are you sure you want to clear all completed tasks?")) {
+        tasks = tasks.filter(task => task.status !== "completed");
+        saveTasks(); renderTasks();
+      }
+    }
+
+    // Initial render
+    renderTasks();
+  </script>
+
+</body>
+</html>
